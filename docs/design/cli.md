@@ -8,7 +8,6 @@
 The `cli` parses arguments, computes attendance, resolves the state root, selects and stamps the mode, dispatches, and maps the outcome to an exit code.
 It never touches the notify fd and never decides a syscall.
 Every decision belongs to the `supervisor` and the `policy` engine ([`architecture.md`](architecture.md) section 4).
-Orchestration of the run belongs to `supervisor::session`: preflight, the run directory, the lifecycle events, the spawn, the notify loop, and the report.
 This file fixes the command grammar, how a run is announced and torn down, and what the shell sees when it finishes.
 [`../CONTEXT.md`](../CONTEXT.md) defines the terms.
 
@@ -254,7 +253,7 @@ rewind reverses filesystem effects only; anything the agent sent off this machin
 - With `--undo <n>`, the first two lines are absent, the result line reads `restored the workspace from undo snapshot <n>: ...`, and Leash still takes a new safety snapshot first.
 - With `--no-undo`, the safety snapshot and undo lines are absent.
   Stderr says `leash: warning: --no-undo: no safety snapshot is taken, so this rewind cannot be undone`.
-  It then gives one warning per workspace entry that capture refuses (`leash: warning: <path> cannot be captured (<reason>); the plan replaces or removes it`).
+  It then gives one warning per workspace entry that capture would refuse (`leash: warning: <path> cannot be captured (<reason>); the plan replaces or removes it`).
 - The effects line is the last line of every successful rewind, an empty plan included.
 
 The safety snapshot (ADR-0024 decision 21) is a complete store of its own at `<run-dir>/rewind/undo-<n>/`.
@@ -431,3 +430,8 @@ The trace resolves it.
 A present `run_end` carries the real child result, so the 125 or 2 came from the child.
 An absent `run_end` means the supervisor failed before it stamped one.
 The shell code alone cannot tell these apart, and the trace always can.
+
+## 7. Module boundary
+
+The orchestration of the run belongs to `supervisor::session`: preflight, the run directory, the lifecycle events, the spawn, the notify loop, and the report ([`architecture.md`](architecture.md) section 4).
+The split keeps the security-critical machinery in the supervisor and leaves the cli a thin, testable argument-and-outcome layer.
