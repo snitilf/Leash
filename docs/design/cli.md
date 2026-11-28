@@ -25,7 +25,7 @@ Everything after it is the child command, and it passes to the child verbatim.
 That includes arguments that look like flags.
 `leash run -- rm -rf ./build` runs `rm` with `-rf ./build`, and Leash never parses the `-rf`.
 
-Every option that takes a value accepts both the space form and the equals form, for example `--state-dir <dir>` and `--state-dir=<dir>`.
+`--state-dir`, `--policy`, and `--ask-timeout` accept both the space form and the equals form: `--state-dir <dir>` and `--state-dir=<dir>`, `--policy <path>` and `--policy=<path>`, `--ask-timeout <n>` and `--ask-timeout=<n>`.
 `--unattended` takes no value.
 `--snapshots` takes no value and is described in the `run --snapshots` section below.
 `--ask-timeout <seconds>` sets the FR-10 attended-ask timeout, in whole seconds from 1 to 3600 (`1..=3600`), with a default of 60.

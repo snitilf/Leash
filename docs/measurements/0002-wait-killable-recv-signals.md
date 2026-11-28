@@ -30,12 +30,12 @@ A process-directed signal therefore cannot land on an unrelated thread and prove
 
 ## 2. Finding: the flag bit was wrong
 
-Before any kernel-semantics question could be answered, the probe showed cancellation on every kernel tried, including where the source said it was impossible.
+Before any kernel-semantics question had an answer, the probe showed cancellation on every kernel tried, including where the source said it was impossible.
 The cause was in our own constant.
 `src/supervisor/notify.rs` defined `SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV` as `1 << 4`, but uapi `include/uapi/linux/seccomp.h` defines it as `1 << 5`.
 Bit 4 is `SECCOMP_FILTER_FLAG_TSYNC_ESRCH`.
 The kernel accepted the mask (bit 4 is a valid flag), installation succeeded, and the preflight probe passed, because preflight validates flag-mask acceptance, not semantics.
-The filter simply never had `wait_killable_recv` set.
+The filter never had `wait_killable_recv` set.
 Every notification wait was therefore interruptible, and every caught signal cancelled a received notification, on every kernel, exactly matching the CI anomaly.
 With the constant corrected to `1 << 5`, the documented semantics appear.
 
@@ -48,10 +48,10 @@ Suite: `cargo test --test wait_killable_recv_linux`, 6 of 6 pass.
 
 | Case | Expected per `notify-loop.md` 4.1 | Observed |
 |------|-----------------------------------|----------|
-| 1. post-RECV signal | notification survives; `SEND` succeeds; handler runs only after the syscall completes | `ID_VALID` true after the signal; `SEND` ok; child output `HANDLER_RAN` then `RESULT:errno-13` (the `EACCES` we sent); no second trap |
-| 2. pre-RECV control | notification cancelled; syscall returns EINTR; handler runs | `ID_VALID` false; `SEND` fails `ENOENT`; child output `HANDLER_RAN` then `RESULT:errno-4` |
+| 1. post-RECV signal | notification survives, `SEND` succeeds, and the handler runs only after the syscall completes | `ID_VALID` true after the signal, `SEND` ok, child output `HANDLER_RAN` then `RESULT:errno-13` (the `EACCES` we sent), and no second trap |
+| 2. pre-RECV control | notification cancelled, syscall returns EINTR, and the handler runs | `ID_VALID` false, `SEND` fails `ENOENT`, and child output `HANDLER_RAN` then `RESULT:errno-4` |
 | 3. post-RECV with SA_RESTART | as case 1 | as case 1 |
-| 4. signal storm (5x) | as case 1 | as case 1; one notification, one `SEND`, no re-trap |
+| 4. signal storm (5x) | as case 1 | as case 1, with one notification, one `SEND`, and no re-trap |
 | 5. CI replica (python + setitimer) | no handler and no second trap while pending | `handler-ran-while-pending=false`, `second-trap-before-send=false`, no PEP 475 retry |
 
 Ask-level end-to-end confirmation: the `tests/ask_linux.rs` case `a_caught_signal_during_the_ask_does_not_disturb_the_held_syscall` restores the scenario that failed in CI (caught SIGALRM during a pending ask).

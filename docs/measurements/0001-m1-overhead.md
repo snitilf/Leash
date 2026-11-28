@@ -69,7 +69,8 @@ Inputs are the macro-workload trace and at least one real agent-session trace.
 
 Known resolution limit: `Event.ts` is unix-epoch milliseconds (trace.md section 2), so sub-millisecond intra-burst gaps collapse to 0-1 ms.
 That is sufficient to place a window in the tens-of-milliseconds-to-seconds range.
-Only if the intra-burst and inter-burst clusters turn out inseparable at millisecond granularity would a trace-schema resolution bump be considered, as its own change-controlled item, not preemptively.
+Leash considers a trace-schema resolution bump only if the intra-burst and inter-burst clusters turn out inseparable at millisecond granularity.
+It then handles the bump as its own change-controlled item, not preemptively.
 
 ## 3. Environment
 
@@ -139,7 +140,7 @@ SPEC.md closes OQ-5 with the choice, and snapshot.md section 1 plus the design R
   Exec at at most 2 ms p50 likewise holds.
 - NFR-2 end-to-end: the honest worst-case factor is about 2.5x on a syscall-dense scripted workload.
   A budget of at most 3x wall-clock on the syscall-dense worst case is defensible now.
-  A typical-agent-session target should wait for a real agent trace rather than be guessed.
+  A typical-agent-session target waits for a real agent trace rather than a guess.
 - Coalescing window: intra-burst gaps max out at 10 ms, and anything at or above 100 ms cannot split a burst of this shape.
   Candidates:
   - 100 ms (finest useful step granularity)

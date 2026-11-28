@@ -92,7 +92,7 @@ It is consistent with reading and hashing every file again on each step plus the
 
 Before the change, a mid-run capture froze the agent for 0.4 to 1.0 s, with a worst case just over one second, for workspaces of 276 to 452 entries and 1.7 to 4.6 MB.
 That is the same size as the one second minimum between boundaries (ADR-0024 decision 14).
-A busy agent could therefore be frozen for about as long as it ran between steps, roughly a third of its wall time.
+A busy agent can therefore be frozen for about as long as it ran between steps, roughly a third of its wall time.
 That was a performance defect, not a property to accept, and the store change above removes most of it.
 
 After the change, a mid-run capture froze the agent for a median of 28 ms, with a worst case of 99 ms in 24 pauses.

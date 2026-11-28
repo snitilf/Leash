@@ -6,7 +6,7 @@
 - Cites: ADR-0022, ADR-0024, SPEC.md FR-21.
 - Method recorded before any result, per the project's evidence discipline (spec section 10: measurements state method, kernel and architecture).
 
-This document records five questions that observation had to answer before the team wrote ADR-0024.
+This document records five questions that observation had to answer before ADR-0024 existed.
 Each was a yes-or-no question about kernel or Leash behavior, so each is reported with a count of runs and a one-line verdict.
 It does not choose any design.
 The decisions are in ADR-0024, and section 7 maps each result to them.
