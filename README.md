@@ -53,9 +53,9 @@ No SDK, no plugin, nothing the agent can argue with.
 - Freeze cost: on a 4 vCPU codespace, each mid-run snapshot froze the agent for a median of 28.0 ms on a workspace of 276 entries.
   The median was 28.3 ms on a workspace of 452 entries.
   The worst case was 99.3 ms in 24 pauses ([measurement 0004](docs/measurements/0004-capture-pause.md)).
-  The pause grows with the number of files.
-  The measurement does not cover workspaces of tens of thousands of entries.
-- Tests: 800+, including an escape suite that swaps symlinks mid-decision, opens through `/proc` magic links, and writes outside the Landlock rules.
+  The pause grows with the number of files, and the measurement does not reach tens of thousands of entries.
+- Tests: 800+.
+  The escape suite swaps symlinks mid-decision, opens through `/proc` magic links, and writes outside the Landlock rules.
   CI runs fmt, clippy with warnings as errors, the full suite on Ubuntu 24.04, a minimum-supported-Rust-version check, and `cargo audit`.
 
 ## How it works
@@ -186,7 +186,6 @@ This page cuts each 64-digit digest to 12 characters and `...`, and sets `XDG_ST
 The real output prints all 64 digits.
 The printed commands paste as they are.
 Keep the chain head somewhere the agent cannot write.
-The `--expect` flag is the only check against a forged store.
 
 The output above comes from real runs on Ubuntu 24.04 (kernel 6.8).
 `--snapshots` needs `--policy`.
@@ -207,8 +206,8 @@ The full list, with what bounds each one, is in [docs/design/escapes.md](docs/de
 
 ## Documentation
 
-- [Specification](docs/spec/SPEC.md): numbered requirements, including the security requirements.
-- [Design](docs/design/): architecture, the notify loop, syscalls, policy, trace, and the escape inventory.
+- [Specification](docs/spec/SPEC.md): numbered functional, non-functional, and security requirements.
+- [Design](docs/design/): architecture, the notify loop, syscalls, policy, trace, snapshots, the CLI, and the escape inventory.
 - [Decision records](docs/adr/): 26 ADRs, from "why Rust" to which kernel races to accept.
 - [Measurements](docs/measurements/): overhead, kernel behavior, and capture pause, with the method behind each number.
 - [Glossary](docs/CONTEXT.md): the project's vocabulary.
