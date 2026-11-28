@@ -1,8 +1,13 @@
 # Architecture Decision Records
 
-An ADR records a decision that is **hard to reverse**, **surprising without context**, and **the result of a real trade-off**. If a decision is not all three, it does not get an ADR — it lives in the spec or the design, or it is simply the obvious thing.
+An ADR records a decision that is hard to reverse, surprising without context, and the result of a real trade-off.
+If a decision is not all three, it does not get an ADR.
+It lives in the spec or the design, or it is the obvious thing.
 
-ADRs are **immutable once accepted**. A decision that changes is not edited; a new ADR supersedes it, and the old one is marked `superseded by ADR-NNNN`. This preserves the reasoning trail — the deterministic brain remembers why it once chose differently.
+ADRs are immutable once accepted.
+A decision that changes is not edited.
+A new ADR supersedes it, and the old one is marked `superseded by ADR-NNNN`.
+This preserves the reasoning trail, so the project remembers why it once chose differently.
 
 ## Format
 
@@ -27,7 +32,7 @@ ADRs are **immutable once accepted**. A decision that changes is not edited; a n
 {The roads not taken, and why — so no one re-proposes them.}
 ```
 
-Numbering: scan this directory for the highest number, increment by one.
+Numbering: find the highest number in this directory, and add one.
 
 ## Index
 
@@ -60,4 +65,4 @@ Numbering: scan this directory for the highest number, increment by one.
 | [0025](0025-metadata-calls-in-snapshot-runs.md) | Metadata calls in snapshot runs | accepted |
 | [0026](0026-workspace-lock-on-the-directory-handle.md) | The workspace lock is also taken on the workspace directory handle | accepted |
 
-These encode the project's load-bearing decisions. They are the committed, authoritative source.
+These ADRs record the project's load-bearing decisions, and they are the authoritative source.
