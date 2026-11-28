@@ -146,7 +146,7 @@ Preflight bundles four probes.
   The capabilities are `SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV`, `SECCOMP_ADDFD` with `ADDFD_FLAG_SEND`, and Landlock ABI 2.
   Below the floor, Leash refuses with a clear message.
   A `ptrace`-based fallback below the floor was rejected.
-  It has high overhead, races on `fork` and `clone`, and handles multi-threaded children badly, so it weakens the boundary Leash claims.
+  It has high overhead, races on `fork` and `clone`, and handles multi-threaded children badly, so degrading to it would weaken the boundary Leash claims.
 - Landlock ABI: The supervisor queries the supported ABI at runtime and masks the handled access rights to it.
   An unmasked right on an older ABI fails ruleset creation with `EINVAL`.
   Rights arrived over versions:
@@ -168,8 +168,9 @@ Preflight bundles four probes.
   Missing support refuses before spawn, and unfrozen copy is not a fallback.
   The supervisor implements all of this, and `leash run --snapshots` turns it on.
   The ADR-0022 custodian (a separately provisioned, distinct-host-UID snapshot custodian) is deferred hardening, not a prerequisite.
-  It will protect canonical state across runs, and its implementation and adversarial validation remain pending.
+  It would protect canonical state across runs, and its implementation and adversarial validation remain pending.
 - Snapshot backend: Copy is the initial backend under ADR-0022.
+  Overlay is not implemented (ADR-0009, ADR-0022).
   Overlay support alone does not enable overlay.
   Its complete mount, capture, retained-baseline, and offline restore lifecycle must pass equivalence tests first.
   The selected backend and the reason go into run metadata.

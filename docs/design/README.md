@@ -9,6 +9,8 @@ Status: frozen on 2026-07-08.
 The M0 spike gate passed on that date, narrowed to the x86-64 leg by ADR-0014 (the ARM64 target is deferred, spec OQ-9).
 A recorded decision amends a frozen file.
 Each amendment carries its provenance where it lands, as an inline date or an ADR citation.
+The 250 ms window's provenance is its parameters row below.
+`cli.md` was added after the freeze by the decisions of 2026-07-11 (FR-22).
 
 ## Reading order
 

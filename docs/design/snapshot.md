@@ -4,6 +4,7 @@
   Snapshot scope, protected storage, and rewind rules revised 2026-11-24 by ADR-0024 (enforce-mode snapshots without a custodian).
   The ADR-0024 capture barrier, workspace lock, step digests, and chain head (sections 2 and 3) are implemented.
   So are the restore engine and the `leash rewind` command (section 5), and the `leash run --snapshots` flag.
+  Adversarial validation is pending for the section 6 cases that have no test yet, including concurrent rename and hard-link activity.
   The historical M0 results below do not prove concurrent capture correctness.
 - Governs: FR-11, FR-12, FR-13, FR-17, FR-21, ADR-0005, ADR-0009, ADR-0022, ADR-0024, ADR-0026.
 
@@ -132,7 +133,7 @@ At a candidate boundary, the supervisor runs this exact order:
 10. Resume receiving notifications.
 
 The supervisor never receives a notification between freeze and thaw.
-Answering notifications during the freeze wait lets mutations in after the boundary decision.
+Answering notifications during the freeze wait would let mutations in after the boundary decision.
 
 A snapshot run denies and records legacy AIO (`io_setup`, `io_submit`), because the freezer stops tasks, not in-flight I/O.
 Leash answers `clone3` with `ENOSYS` before it reads the argument struct and records the denial as an event, so a task cannot enter the run cgroup's control plane through `CLONE_INTO_CGROUP`.
@@ -262,13 +263,13 @@ Digests in step events, the chain head in `run_end`, and `leash rewind --expect 
 At rest, the operator can check a store only against a chain head kept outside the store.
 
 The custodian design in ADR-0022 remains the deferred hardening path.
-It will restore protection of retained snapshots against same-uid processes between runs.
+It would restore protection of retained snapshots against same-uid processes between runs.
 Until it exists, Leash claims no cross-run authorization boundary.
-The text below records what that path requires.
+The text below records what that path would require.
 
 ADR-0022 selects a separately provisioned custodian under a distinct host UID as the design direction for canonical baselines, snapshots, and authoritative manifests.
-The supervisor will retain a private control capability, become non-dumpable, and leak no storage or control descriptor through child inheritance or stdio.
-Custodian requests will be validated against pinned run and workspace handles, with no writable canonical handles returned.
+The supervisor would retain a private control capability, become non-dumpable, and leak no storage or control descriptor through child inheritance or stdio.
+Custodian requests would be validated against pinned run and workspace handles, with no writable canonical handles returned.
 UID-only authorization is insufficient because the child shares the operator UID.
 Custodian activation additionally requires the bootstrap authorization, capability revocation, independent cgroup-termination monitor, staging recovery, and bounded import and restore gates in ADR-0022.
 Their concrete authentication and privilege protocol is not selected.
@@ -334,7 +335,7 @@ It hashes the bytes it writes, and refuses to run as root.
 A forged store can therefore only produce workspace content, never a write elsewhere.
 The root refusal checks the real effective uid of the process as well as the identity the caller passes in.
 Rewind opens a parent path in chunks of components, each with the same resolve flags, so a tree deeper than `PATH_MAX` still restores.
-Rewind never changes in place a file with a hard link outside the workspace, because that changes the outside name too.
+Rewind never changes in place a file with a hard link outside the workspace, because that would change the outside name too.
 It replaces the file with a new inode and relinks its other workspace names to the new one.
 
 Rewind finds ownership and permission problems in a preflight pass before the first write.
@@ -425,7 +426,7 @@ On the target:
 The gate, as narrowed by ADR-0014, is that all items pass on the x86-64 target.
 The unprivileged-userns item is accepted as a documented host-class limitation where the host blocks unprivileged user namespaces outright.
 With that met, this file settles and the design layer can freeze.
-A failure supersedes ADR-0009 rather than quietly bending it.
+A failure would have superseded ADR-0009 rather than quietly bending it.
 
 ### Spike results
 
