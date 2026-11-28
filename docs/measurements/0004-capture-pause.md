@@ -92,13 +92,12 @@ It is consistent with reading and hashing every file again on each step plus the
 
 Before the change, a mid-run capture froze the agent for 0.4 to 1.0 s, with a worst case just over one second, for workspaces of 276 to 452 entries and 1.7 to 4.6 MB.
 That is the same size as the one second minimum between boundaries (ADR-0024 decision 14).
-A busy agent can therefore be frozen for about as long as it ran between steps, roughly a third of its wall time.
+A busy agent could therefore be frozen for about as long as it ran between steps, roughly a third of its wall time.
 That was a performance defect, not a property to accept, and the store change above removes most of it.
 
 After the change, a mid-run capture froze the agent for a median of 28 ms, with a worst case of 99 ms in 24 pauses.
 That is about 3 percent of the one second minimum interval at the median and 10 percent at the worst case seen.
 The minimum interval therefore bounds the cost: an agent that mutates continuously is frozen for roughly 3 percent of its wall time on these workspaces.
 
-The one second value can stay provisional.
-Revisit it once a measurement on a workspace of tens of thousands of entries exists, because the pause still grows with the number of files that Leash reads and hashes each step.
+The one second value can stay provisional, and it should be revisited once a measurement on a workspace of tens of thousands of entries exists, because the pause still grows with the number of files that Leash reads and hashes each step.
 This measurement does not cover such workspaces, gigabytes of content, a cold page cache, or a slower disk, and three runs per workspace do not bound the tail.

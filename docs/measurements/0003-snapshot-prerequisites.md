@@ -307,7 +307,7 @@ The write completed with 22 bytes, and only the preceding `openat` is mediated.
 
 Question: what does a delegated cgroup need for `cgroup.freeze` and `cgroup.kill` to work, and what changes if controllers are enabled?
 
-The cgroups were created with `sudo` and chowned to `vscode`, which is not the delegation that a service manager makes, so the tests ran as `vscode` inside a `vscode`-owned cgroup `D` (`q5.sh`, `q5d.sh`, `q5e.sh`, with `wcg.c` doing a single `write(2)` to report the exact errno).
+The cgroups were created with `sudo` and chowned to `vscode`, which is not the delegation a service manager would make, so the tests ran as `vscode` inside a `vscode`-owned cgroup `D` (`q5.sh`, `q5d.sh`, `q5e.sh`, with `wcg.c` doing a single `write(2)` to report the exact errno).
 
 - P1: no controller enabled, `D` contains a process, create a child, move a process into it, then freeze, thaw and kill.
 - E1 to E3: enable a non-threaded controller (`+memory`) and a threaded controller (`+pids`) in `D` while `D` still holds a process, then after moving the shell into a leaf.
@@ -373,7 +373,7 @@ Numbers refer to the decisions in ADR-0024.
 - Decision 4 (implicit deny for every cgroup2 mount in a `--snapshots` run, read included): supported by question 3 as depth, not as the closing control.
   Observed: Landlock did not stop `clone3(CLONE_INTO_CGROUP)`, and a read-only directory fd was enough.
   Inference, not run: a read deny on the mount removes that fd from the agent's reach, but `open_tree` and descriptor passing can still yield a directory descriptor, which is why decision 7 is the closing control.
-  Inference, not run: what Landlock checks at `open` of a cgroup directory, and whether an `O_PATH` descriptor also works.
+  Inference, not run: what Landlock checks at `open` of a cgroup directory, and whether an `O_PATH` descriptor would also work.
   The reach extends to the whole delegated subtree when the agent's uid owns the common ancestor.
 - Decision 7 (`clone3` answered `ENOSYS` before its struct is read): supported by question 3, and the control that closes `CLONE_INTO_CGROUP`.
   The flag is invisible to BPF and readable only through `/proc/<pid>/mem`, which is a TOCTOU hazard that was not tested, and a clone-flag check was therefore not measured as safe.
@@ -384,7 +384,7 @@ Numbers refer to the decisions in ADR-0024.
 - Decision 10 (barrier order: answer the current notification, stop receiving, freeze, wait for `frozen=1`): required by question 2.
   With `WAIT_KILLABLE_RECV`, a received and unanswered notification blocks `frozen=1` until the response, so every received notification must be answered before waiting.
   Freezing before receiving was safe in 9 of 9 runs, and the notification is delivered after thaw.
-  Without the flag, the freeze succeeds but cancels the received notification.
+  Without the flag the freeze would succeed but cancel the received notification.
   The unmeasured case (a supervisor that never answers) is the one decision 11 closes by aborting the run.
 - Decision 11 (a freeze that does not complete in time aborts the run): its example, an agent parking a thread on its own nested listener, cannot occur, because the kernel refuses `SECCOMP_FILTER_FLAG_NEW_LISTENER` with `EBUSY` when the caller's filter chain already has a listener (observed 2026-11-27 in `tests/capture_barrier_linux.rs`, `an_agent_cannot_install_its_own_notify_listener_under_leashs`).
 - Decision 2 (run cgroup as a child of Leash's own cgroup, no controllers): supported by question 5.
