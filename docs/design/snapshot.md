@@ -404,7 +404,7 @@ The `systemd-run` hint is unverified until a CI leg runs it.
 The 2 GiB default configurable upper-layer limit from ADR-0009 remains a requirement for overlay.
 Polling size is not proof of a hard bound.
 Capacity enforcement and capture-storage exhaustion need explicit fail-closed tests before a bounded-storage claim.
-No backend must publish partial state on ENOSPC.
+A backend must not publish partial state on ENOSPC.
 
 ## 7. The M0 spike checklist
 
