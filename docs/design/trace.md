@@ -84,7 +84,7 @@ Fact details fixed by the notify loop:
   Leash writes an IPv4-mapped IPv6 address as its IPv4 form, so a dual-stack `connect` to `93.184.216.34` records `"93.184.216.34"` and never `"::ffff:93.184.216.34"` ([`policy.md`](policy.md) section 2.2).
   A native IPv6 destination is unchanged.
   This narrows the set of values the field can take without changing its type, so `schema_version` does not move, and a reader that accepted the mapped form still decodes the canonical one.
-  Older traces can carry the mapped form, so a reader that spans both forms must canonicalize on its own side.
+  Older traces can carry the mapped form, so a reader that spans both forms should canonicalize on its own side.
   If Leash cannot read or parse the `sockaddr` within its bound, it records the event as `raw`.
   In record-only mode that raw network event is allowed, because record-only enforces nothing outside the denied-and-recorded set (ADR-0019, recorded 2026-07-23, and FR-9 and I3 carry the same mode scope).
   In enforce mode, the same untrusted network fact denies fail-closed.
@@ -97,7 +97,7 @@ Fact details fixed by the notify loop:
   The event records that errno by symbolic name in `errno` (an unnamed value is written `errno_<n>`).
   This is an additive optional field, so `schema_version` does not move, and a reader that ignores it still decodes the event.
   The same decision covers different situations, and the errno lets a reader tell them apart without changing what the decision means:
-  - A path that does not exist (`ENOENT`, `ENOTDIR`), which the kernel gives the same answer for an unconfined process.
+  - A path that does not exist (`ENOENT`, `ENOTDIR`), which the kernel would have answered the same way for an unconfined process.
   - A refused resolution (`ELOOP` from a magic link, `EXDEV` from an escape beneath the authoritative root), which is a security refusal.
     The exception is `EXDEV` or `ELOOP` after a recorded allow on an `openat2`, where the caller's own `resolve` restriction refuses its spelling.
   - A realization that the allow cannot complete: `EMFILE`, `ENFILE`, `ENOMEM`, or `EIO` from a refused injection, `EOPNOTSUPP` from an `O_PATH` kind the broker does not reopen, and `EACCES` from an `O_PATH` substitute that the file mode refuses to reopen for reading.
@@ -121,7 +121,7 @@ A snapshot run (`snapshot_integrity`) adds these:
 - `snapshot:aio`, `snapshot:clone3`, and `snapshot:xattrat` (a call answered `ENOSYS`, ADR-0024 and ADR-0025)
 - `snapshot:metadata`, which only a seccomp filter and run flag that disagree can produce
 
-`failsafe:unsupported_operand` is a metadata call whose own arguments the kernel refuses (ADR-0025).
+`failsafe:unsupported_operand` is a metadata call whose own arguments the kernel would refuse (ADR-0025).
 It carries the `errno` that the child received, such as `E2BIG` or `EINVAL`.
 The `landlock_residuals` field also carries `landlock:snapshot_store_read_overlap` when a read-only grant overlaps the state root or a cgroup2 mount (ADR-0024 decision 5).
 These ids are trace vocabulary, not policy rules.
@@ -158,6 +158,7 @@ Non-snapshot runs write none of them.
   Leash writes an abort event on a best-effort basis, because the trace itself can be what failed.
 
 ADR-0022 requires snapshot-enabled runs to record their backend and consistency-contract version, and to bind each successful step to its durably published snapshot.
+These additions are required design, with schema implementation and validation pending.
 Existing live-copy captures must not be relabeled exact.
 A failed or unpublished capture must not produce a successful step.
 A published snapshot without its committed step is an orphan during recovery.
@@ -183,7 +184,7 @@ A snapshot run also writes these (ADR-0024 decisions 10, 14, and 16), all additi
   It is absent in a run that takes no snapshots and in a run that aborted, which has no `run_end`.
   `final_step` names the last committed step.
 - A `capture_failed` event is written, on a best-effort basis because the trace can be what failed, when a capture boundary fails and the run aborts closed.
-  It carries `step` (the step that the boundary closes), `phase`, and `error` (text).
+  It carries `step` (the step the boundary would have closed), `phase`, and `error` (text).
   `phase` is one of these:
   - `freeze`: `frozen=1` was not confirmed in time.
   - `capture`: the store failed to capture or publish, or a limit was hit.
@@ -195,7 +196,7 @@ A snapshot run also writes these (ADR-0024 decisions 10, 14, and 16), all additi
   A failed boundary has no committed step, except `thaw` and `chain_head`.
   After a `thaw` failure the step event was already durable, so the step is committed, and a `chain_head` failure follows a committed final step.
   A `step_event` failure can leave an event in the file that was never made durable.
-  After a failed trace write, which can leave a torn line, Leash writes no `capture_failed`, because Leash glues it onto the torn line and makes the trace unparseable.
+  After a failed trace write, which can leave a torn line, Leash writes no `capture_failed`, because it would be glued onto the torn line and make the trace unparseable.
   After a failed sync, the event is whole in the file, so Leash writes `capture_failed`.
   `capture_failed` with phase `step_event` for step N, after the event for step N, un-commits step N.
   The only orphan is a `step_event` failure: the manifest was published, and no durable step event names it.
@@ -216,7 +217,7 @@ The reader is `store::read_trace` (`store::committed_steps_from_trace` is its co
 The trace is read as untrusted input:
 
 - The file is opened without following a symlink and must be a regular file.
-- It has no size cap, because the trace grows with agent activity and a cap makes an honest run un-diffable.
+- It has no size cap, because the trace grows with agent activity and a cap would make an honest run un-diffable.
 - The read stops at the size the file had when it was opened, so a file that keeps growing cannot extend it.
 - Each line is at most 1 MiB (`TRACE_LINE_CAP`), and Leash refuses an empty line because the recorder never writes one.
 - There are at most 1,000,000 step events (`TRACE_STEP_CAP`).
@@ -254,7 +255,7 @@ A recorder write failure denies the action and aborts the run (I3), because an u
 ## 4. Durability
 
 The trace is evidence, so it must survive the failure modes it documents.
-The tension is NFR-2: an `fsync` per event puts a disk flush on the decision path of every mediated syscall.
+The tension is NFR-2: an `fsync` per event would put a disk flush on the decision path of every mediated syscall.
 
 The design fsyncs at step boundaries and at run end, not per event.
 Within a step, events live in the append buffer and the OS page cache.

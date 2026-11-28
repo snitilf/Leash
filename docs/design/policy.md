@@ -50,7 +50,7 @@ action = "allow"
 `{workspace}` expands to the run's workspace root.
 Before any rule is read, a built-in base allow grants the workspace all four fs modes (read, write, create, delete).
 A policy that lists nothing therefore still lets the agent work in its project.
-An agent that edits a project creates and deletes files constantly, and a stingier base trains operators to write broad allows.
+An agent that edits a project creates and deletes files constantly, and a stingier base would train operators to write broad allows.
 Rules extend access beyond the workspace or carve restrictions inside it, such as a `deny` for `{workspace}/.git/**` placed above the base allow.
 
 The base allow is a documented part of the effective ruleset, not a hidden exception to deny-by-default.
@@ -78,7 +78,7 @@ A rule with an unknown key, an unknown `action`, an unknown `mode`, or an unknow
 `*` matches within one path component, `**` crosses components, and `?` matches a single character.
 A glob is anchored: after `{workspace}` and `~` expansion, it must match the entire resolved absolute path, never a substring.
 Schema version 1 has no brace expansion and no character classes.
-A fuller matcher is a new schema version.
+A fuller matcher would be a new schema version.
 
 Recorded 2026-07-13 (ADR-0018 governs the hand-rolled matcher):
 
@@ -87,9 +87,9 @@ Recorded 2026-07-13 (ADR-0018 governs the hand-rolled matcher):
   `a**`, `**b`, `a**b`, and `***` are load-time rejections, per the strict gitignore rule.
 - The characters `[`, `]`, `{`, `}`, and a leading `!` are load-time rejections, not literals.
   Version 1 has no classes, braces, or negation.
-  A rule written with that syntax in mind silently under-matches, and in a `deny` rule that is a boundary the operator believes exists and does not.
+  A rule written with that syntax in mind would otherwise silently under-match, and in a `deny` rule that is a boundary the operator believes exists and does not.
   Accepting them later as real classes, in a new schema version, stays backward compatible.
-  The reverse does not.
+  The reverse would not.
 - An empty glob is a load-time rejection.
 
 ### 2.2 Host matching (fixed at slate 2)
@@ -125,7 +125,7 @@ Amended 2026-07-23 for issue #26:
 - Leash normalizes a rule `host` written in mapped form at load time by the same rule, so both sides of the comparison are canonical.
   `::ffff:1.2.3.4` loads as `1.2.3.4`.
   A mapped CIDR of `/96` or longer loads as the IPv4 block it covers (`::ffff:0:0/96` as `0.0.0.0/0`, `::ffff:1.2.3.0/120` as `1.2.3.0/24`).
-  Normalizing the destination alone leaves a mapped-form rule that can never match.
+  Normalizing the destination alone would leave a mapped-form rule that can never match.
   In a `deny` rule that is a boundary the operator believes exists and does not, the same silent under-match that section 2.1 rejects brace and class syntax to avoid.
 - A mapped-form CIDR shorter than `/96` is a load-time rejection.
   It spans addresses outside the mapped block, so no single normalized form carries its intent, and section 4 rejects rather than guesses.
@@ -137,7 +137,7 @@ Amended 2026-07-23 for issue #26:
 The `exec` table is the only spelling for execution control.
 There is no `execute` value in `fs.mode`.
 One syscall family gets one table and one first-match answer.
-Two vocabularies that decide the same `execve` reintroduce the ordering ambiguity that first-match-in-file-order exists to remove.
+Two vocabularies that decide the same `execve` would reintroduce the ordering ambiguity that first-match-in-file-order exists to remove.
 
 ## 3. Evaluation
 
@@ -158,7 +158,7 @@ Tests can exercise it exhaustively without a live child.
    In record-only mode, allow.
    The built-in workspace base allow from section 1 acts as the lowest-priority `fs` allow, so both modes allow an unmatched in-workspace access.
 
-In record-only mode, the engine still evaluates the policy and records the decision it computes.
+In record-only mode, the engine still evaluates the policy and records what it would have decided.
 It flags a would-deny in the trace and report (ADR-0010), but the action is always allowed.
 The engine returns the same decision object in both modes.
 The mode governs whether the supervisor enforces the decision or only records it, not what the engine computes.
@@ -168,7 +168,7 @@ The mode governs whether the supervisor enforces the decision or only records it
 Leash rejects a policy that fails to parse, declares an unknown `schema_version`, or contains any unknown predicate key, `action`, or `mode`.
 It rejects it before the run starts, and the run does not begin (FR-18).
 There is no partial application: Leash loads a policy whole or not at all.
-This is a fail-closed property (I3), because a silently half-applied policy is a boundary the operator believes exists and does not.
+This is a fail-closed property (I3), because a silently half-applied policy would be a boundary the operator believes exists and does not.
 Validation runs entirely before the child is spawned, in the preflight step ([`architecture.md`](architecture.md) section 5.1).
 A bad policy therefore fails the run at the command line, never mid-run.
 
@@ -197,7 +197,7 @@ The derivation is a coarsening, and its direction matters for correctness:
   If the seccomp layer allows an access that the Landlock ruleset forbids, the kernel blocks a legitimate action and the layers contradict.
   So the derived ruleset grants the hull of the policy's permits.
   The hull is every filesystem hierarchy that any `allow` or `ask` rule (plus the workspace base allow) can permit, at the path-hierarchy granularity Landlock speaks.
-  The hull includes `ask` because an approved ask becomes an allow, and a ruleset that excluded ask-able paths blocks an approved action.
+  The hull includes `ask` because an approved ask becomes an allow, and a ruleset that excluded ask-able paths would block an approved action.
 - The seccomp layer narrows within that hull.
   Landlock enforces "no filesystem access outside the union of granted hierarchies".
   The seccomp layer makes the fine-grained per-syscall, per-glob, per-mode decision.

@@ -66,7 +66,7 @@ The rules:
   It matches the network-fact rule in [`trace.md`](trace.md) section 2.
   Record-only mode records a raw allow, and enforce mode records a raw fail-closed deny.
   This does not soften I3 or FR-9, which both carry that mode scope explicitly.
-  Record-only mode enforces nothing outside the denied-and-recorded set (ADR-0010), so denying there denies an action the mode never claimed to constrain.
+  Record-only mode enforces nothing outside the denied-and-recorded set (ADR-0010), so denying there would deny an action the mode never claimed to constrain.
 - `pidfd_getfd` is the arc most easily confused with the previous one.
   It is denied and recorded in both modes, because an imported fd leaves the trace unable to attribute later I/O ([`syscalls.md`](syscalls.md) section 5, SR-4).
 - The supervisor uses the value it reads once, to build the typed fact.
@@ -121,7 +121,7 @@ In that race, the decision, event, and supervisor side effect already exist, but
 Without protection, a non-fatal signal delivered to a child blocked on a notification cancels it.
 The supervisor's `SEND` fails `ENOENT`, and with `SA_RESTART` the syscall restarts and re-traps as a fresh notification.
 Take an allow that the supervisor realizes by performing the side effect and spoofing the return (rename, unlink, mkdir, a host-enforced connect, see [`syscalls.md`](syscalls.md) section 4).
-A cancellation after the side effect but before `SEND` re-traps the syscall and runs the side effect a second time.
+A cancellation after the side effect but before `SEND` would re-trap the syscall and run the side effect a second time.
 The trace then carries an event for a response that was never delivered.
 Agents take `SIGCHLD` and timer signals routinely, so this is a normal path.
 

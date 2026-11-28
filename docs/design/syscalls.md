@@ -28,8 +28,8 @@ The seccomp filter sorts every syscall into one of three sets:
 
 The default for any syscall not named in the first two sets is pass-through.
 Default-mediate was rejected.
-Trapping every syscall (including `read`, `write`, `futex`, `mmap`) serializes the child's entire execution through the single decision loop (ADR-0011).
-That destroys the always-on overhead budget (NFR-2), for no security gain over the fd-authorization model in section 2.
+Trapping every syscall (including `read`, `write`, `futex`, `mmap`) would serialize the child's entire execution through the single decision loop (ADR-0011).
+That would destroy the always-on overhead budget (NFR-2), for no security gain over the fd-authorization model in section 2.
 Section 6 states the cost of default-allow: a policy-relevant syscall that Leash failed to enumerate passes unmediated.
 Only the Landlock backstop (for filesystem and network) and the enumeration-review discipline catch it.
 Moving any syscall between sets is a tier:2 change and requires the escape tests in [`escapes.md`](escapes.md) (I5).
@@ -47,7 +47,7 @@ Leash decides filesystem access at the syscall that introduces a path, not at ev
 `openat` carries the path and the requested access mode, and that is where Leash makes the decision.
 The returned file descriptor is then a capability that the child already holds a decision for.
 `read`, `write`, `pread`, `pwrite`, `lseek`, `close`, and `mmap` on it are pass-through.
-Mediating them adds a decision-loop round trip to the child's hot path (NFR-2) and re-decides an access already resolved at open.
+Mediating them would add a decision-loop round trip to the child's hot path (NFR-2) and re-decide an access already resolved at open.
 
 The trace therefore records that a file was opened for write, not the bytes written.
 Byte-level content is out of scope for the trace.
@@ -73,14 +73,14 @@ The response column states how Leash realizes an allow, and section 4 gives the 
 With `O_PATH`, the kernel honors only `O_DIRECTORY`, `O_NOFOLLOW`, and `O_CLOEXEC` besides `O_PATH` itself.
 For `open` and `openat`, Leash masks off every other bit (the access mode, `O_CREAT`, `O_TRUNC`, `O_EXCL`) before it derives the access and before the broker sees the flags.
 An `O_PATH` open is therefore always judged as a `read`.
-Judging the raw bits lets `O_PATH | O_WRONLY` on a write-allowed but read-denied file pass as a write and hand back the readable descriptor described below.
+Judging the raw bits would let `O_PATH | O_WRONLY` on a write-allowed but read-denied file pass as a write and hand back the readable descriptor described below.
 `openat2` refuses the same combination with `EINVAL`, as the kernel does, and opens nothing.
 The broker masks the flags again on its side, so a stray `O_CREAT` or `O_TRUNC` can never create or truncate.
 
 Leash realizes `O_PATH` opens as a read-only descriptor, not an `O_PATH` one.
 `SECCOMP_IOCTL_NOTIF_ADDFD` cannot inject an `O_PATH` descriptor.
 The kernel looks the source up with `fget`, which rejects `FMODE_PATH` files with `EBADF` (issue #53, observed on kernel 6.8 with coreutils `mv dir existing-dir`).
-`CONTINUE` is not an option, because it makes the kernel re-resolve a path that the agent can swap (ADR-0020).
+`CONTINUE` is not an option, because it would make the kernel re-resolve a path that the agent can swap (ADR-0020).
 So the broker reopens the same pinned object `O_RDONLY` through `/proc/self/fd`, and the supervisor injects that.
 The policy already evaluated the open as a read of that object, so the substitute grants no access that the decision did not.
 
@@ -88,7 +88,7 @@ Leash substitutes only directories and regular files.
 It refuses a fifo, device, socket, or symlink opened with `O_PATH` with `EOPNOTSUPP`.
 A read-only open of those can block the broker or have side effects, and a symlink cannot be reopened without following it.
 That refusal is a realization failure and is recorded like a refused `ADDFD` below.
-The agent sees a readable descriptor where a real `O_PATH` descriptor is not readable, and it works as a `dirfd` for the `*at` calls.
+The agent sees a descriptor that is readable where `O_PATH` would not be, and it works as a `dirfd` for the `*at` calls.
 An object whose mode denies the broker a read-only open (for example a mode-000 file) fails `EACCES`, although the agent's own `O_PATH` open needs no read permission.
 That refusal is a realization failure too and is recorded the same way.
 
@@ -151,7 +151,7 @@ It can at most misrecord the flags in the trace, which the notify loop bounds by
 
 A snapshot run (ADR-0024 decisions 7 and 8) changes two rows, and only that run.
 Leash answers `clone3` with `ENOSYS` before the supervisor reads the `clone_args` struct.
-The struct lives in agent memory, so a check for `CLONE_INTO_CGROUP` races the agent rewriting it, and seccomp sees only the pointer.
+The struct lives in agent memory, so a check for `CLONE_INTO_CGROUP` would race the agent rewriting it, and seccomp sees only the pointer.
 C libraries fall back to `clone`, which has no cgroup argument.
 Leash records the denial with the rule id `snapshot:clone3`.
 Leash traps `io_setup` and `io_submit` only in a snapshot run and answers `ENOSYS`, recorded as `snapshot:aio`.
@@ -181,13 +181,13 @@ A read of agent memory longer than its ceiling of 65536 bytes is an error, never
 The value crosses the broker socket as hex, two characters a byte, because a decimal spelling of 64 KiB of high bytes is larger than the socket accepts in one packet.
 
 `utimensat` (including `touch -h` and `AT_EMPTY_PATH`) and `lchown` on the workspace root act on the pinned root handle, because a root has no parent directory and name to act through.
-Leash refuses a root that is a symlink rather than following it, though an anchor is canonical and never a symlink.
+A root that were a symlink would be refused rather than followed, though an anchor is canonical and never one.
 `mkdir` of the workspace root answers `EEXIST`, as the kernel does, which `tar -x -C <workspace>` relies on for `.`.
 
 The path-naming calls newer than any C library are `setxattrat` (463), `removexattrat` (466, Linux 6.13), and `file_setattr` (469, Linux 6.17).
 A snapshot run traps them and answers `ENOSYS`, recorded as `snapshot:xattrat`.
 Nothing calls them yet, so refusing them costs nothing.
-Without a table entry, the filter passes them, and an agent can set `user.leash.lock` on its run cgroup with no open.
+Without a table entry, the filter would pass them, and an agent could set `user.leash.lock` on its run cgroup with no open.
 The numbers are those of `arch/x86/entry/syscalls/syscall_64.tbl`, pinned in the filter tests.
 Mediation can replace the `ENOSYS` later, and a kernel older than the call answers `ENOSYS` anyway, so the trace event is what shows that Leash intercepted the call.
 
@@ -278,7 +278,7 @@ Revisiting this is a tier:2 change if a workload sends to unconnected sockets vi
 
 Landlock's network rules are port-based, so they cannot enforce a host allowlist (FR-7), and the supported ABI range exposes only TCP port rights.
 Host-level enforcement and UDP destination enforcement therefore rest on the seccomp decision.
-A bare `CONTINUE` lets a second thread rewrite the address or payload between the supervisor's read and the kernel's use.
+A bare `CONTINUE` would let a second thread rewrite the address or payload between the supervisor's read and the kernel's use.
 ADR-0020 closes that race by duplicating the actual child socket and making the confined broker execute against once-copied inputs.
 Leash uses `CONTINUE` only where the policy imposes no host constraint and no pointer value affects the allow.
 
@@ -308,7 +308,7 @@ A malformed or over-cap network address records a `raw` allow in record-only mod
    The confined broker opens the resolved resource and returns the fd for supervisor injection.
    The child never gets a re-editable argument between check and use.
 3. If the decision reads a pointer argument and no fd can be injected as the return value, the confined broker performs the operation on a pinned resource, and the supervisor spoofs the exact return value or errno.
-   `CONTINUE` is not used, because it re-reads child memory.
+   `CONTINUE` is not used, because it would re-read child memory.
    Filesystem mutations use retained broker handles.
    Network calls use a `pidfd_getfd` duplicate of the actual child socket, so no argument fd is replaced.
 4. `execve` and `execveat` are the one exception where an allow must use `CONTINUE`.
@@ -326,7 +326,7 @@ The flag set, fixed at slate 2, differs by anchor.
   Out-of-workspace allows are rare, explicit paths and get the strictest treatment.
 - The namespace-root (`/`) anchor is the one non-workspace exception (ADR-0023).
   It uses `RESOLVE_IN_ROOT | RESOLVE_NO_MAGICLINKS`.
-  `RESOLVE_BENEATH` rejects every absolute symlink, so it refuses `/usr/share/locale/locale.alias -> /etc/locale.alias` and `/etc/localtime` for a path that the policy allows.
+  `RESOLVE_BENEATH` rejects every absolute symlink, so it would refuse `/usr/share/locale/locale.alias -> /etc/locale.alias` and `/etc/localtime` for a path that the policy allows.
   With the root dirfd being the real `/`, `RESOLVE_IN_ROOT` gives ordinary path semantics (absolute symlinks restart at `/`, and `..` at `/` stays at `/`), while magic links stay refused.
 
 Leash always evaluates policy against the final resolved path.
@@ -342,7 +342,7 @@ The caller's `resolve` flags `RESOLVE_NO_XDEV`, `RESOLVE_NO_MAGICLINKS`, `RESOLV
 They add no authority and do not change the object the policy judged.
 The supervisor honors them because modern `tar` opens each directory it extracts into with `RESOLVE_BENEATH`.
 After the policy allows the open, the supervisor resolves the spelling once more without opening anything.
-It resolves from the directory the spelling starts from and with the caller's bits, and it answers the `EXDEV` or `ELOOP` that the kernel gives.
+It resolves from the directory the spelling starts from and with the caller's bits, and it answers the `EXDEV` or `ELOOP` that the kernel would give.
 That directory is the real object the agent holds, opened as an `O_PATH` descriptor through `/proc/<pid>/cwd` or `/proc/<pid>/fd/<n>`, and never the directory its link reads back as text.
 Opening that magic link is safe here.
 It names the agent's own working directory or descriptor, the kernel jumps to the object without walking any path text, and the result is only a base to resolve from.
@@ -369,8 +369,8 @@ They can establish I/O that the mediation surface cannot see, and an operator, e
 - `io_uring_setup` (and therefore `io_uring_enter` and `io_uring_register`, which are useless without it).
   `io_uring` submits reads, writes, opens, and connects out of band through a shared ring that the seccomp filter does not observe, so it is a first-class bypass.
   Leash denies it in both modes.
-  In enforce mode, it is an unmediated I/O path that the policy cannot constrain (SR-4).
-  In record-only mode, allowing it makes the trace silently incomplete, because the ring's I/O never appears as an event.
+  In enforce mode, it is an unmediated I/O path that the policy could not constrain (SR-4).
+  In record-only mode, allowing it would make the trace silently incomplete, because the ring's I/O would never appear as an event.
   Denying it is not policy enforcement, because no rule is involved.
   It refuses to let the agent make the trace lie, so it does not contradict "record-only enforces nothing".
   The trap rather than `RET_ERRNO` makes the denied `io_uring_setup` itself an event that the operator sees.
@@ -392,7 +392,7 @@ They can establish I/O that the mediation surface cannot see, and an operator, e
   The filter pins the architecture (`AUDIT_ARCH_X86_64` or `AUDIT_ARCH_AARCH64`) and routes any mismatch to deny-and-record.
   Pinning the arch alone does not close the x32 ABI.
   x32 syscalls arrive with `arch == AUDIT_ARCH_X86_64` but with `__X32_SYSCALL_BIT` (bit 30) set in the syscall number.
-  The filter must therefore also deny any `nr` with that bit set, or it reads an x32 number against the x86-64 table (the real arch-confusion bypass).
+  The filter must therefore also deny any `nr` with that bit set, or it would read an x32 number against the x86-64 table (the real arch-confusion bypass).
   The 32-bit `int 0x80` path does report `AUDIT_ARCH_I386` and is caught by the arch pin.
   `socketcall` and the other 32-bit multiplexers fall out of the same rule.
   (FR-15, SR-3.)
