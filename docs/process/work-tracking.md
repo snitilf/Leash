@@ -1,15 +1,19 @@
-# Work Tracking Setup — GitHub Issues + Projects
+# Work Tracking Setup: GitHub Issues and Projects
 
-How work is tracked on Leash, and how to stand the system up from scratch (you'll do this once, in the fresh repo). This is a **runbook**: follow it top to bottom and the tracking system is reproducible, not hand-assembled.
+This runbook says how Leash tracks work and how to set the tracking system up from scratch.
+Follow it top to bottom, and the tracking system is reproducible, not hand-assembled.
 
-## Philosophy: two layers, never merged
+## Two layers, never merged
 
 | Layer | Lives in | Holds | Mutable? |
 |---|---|---|---|
-| **Knowledge** | `docs/` (spec, ADRs, `CONTEXT.md`) | *why* and *what must be true* | ADRs immutable; spec append-only IDs |
-| **Work** | GitHub Issues / PRs | *what to do* and *its state* | fully mutable/ephemeral |
+| Knowledge | `docs/` (spec, ADRs, `CONTEXT.md`) | why, and what must be true | ADRs are immutable, spec IDs are append-only |
+| Work | GitHub Issues and PRs | what to do, and its state | fully mutable and ephemeral |
 
-The docs are the deterministic brain and the source of truth. Issues are the execution log — flow, not truth. **Never put a decision in an issue and nowhere else**: if grilling an issue produces a decision, record it in the spec or an ADR, then the issue just references the ID.
+The docs are the source of truth.
+Issues are the execution log: flow, not truth.
+Never put a decision in an issue and nowhere else.
+If grilling an issue produces a decision, record it in the spec or an ADR, and the issue then references the ID.
 
 ## The traceability chain
 
@@ -18,7 +22,10 @@ ADR-0004  ──justifies──▶  FR-6 (spec)  ──implemented by──▶  
   (why)                     (what)                            (work)                   (change)
 ```
 
-Every issue names the requirement ID(s) it implements. Every PR cites the same ID(s) and closes its issue. Review checks the diff against those IDs. This chain is what makes the project *fully tracked* — any line of code traces up to the requirement and the decision that justify it.
+Every issue names the requirement IDs that it implements.
+Every PR cites the same IDs and closes its issue.
+Review checks the diff against those IDs.
+Any line of code therefore traces up to the requirement and the decision that justify it.
 
 ---
 
@@ -26,9 +33,10 @@ Every issue names the requirement ID(s) it implements. Every PR cites the same I
 
 Prerequisites: the repo exists on GitHub, and the `gh` CLI is installed and authenticated (`gh auth login`).
 
-### Step 1 — Labels
+### Step 1: Labels
 
-A deliberately lean set. Four axes: **type**, **change-control tier** (how much scrutiny a change needs, 0 to 3), **area** (from the module map), and **status**. Plus `agent-ready` / `human-only` to route work between the operator and an agent.
+The label set is lean, with four axes: type, change-control tier (how much scrutiny a change needs, 0 to 3), area (from the module map), and status.
+The `agent-ready` and `human-only` labels route work between the operator and an agent.
 
 ```bash
 # type
@@ -57,11 +65,13 @@ gh label create "agent-ready"           -c "#0e8a16" -d "Self-contained; an agen
 gh label create "human-only"            -c "#5319e7" -d "Requires human judgement/credentials; do not assign to an agent" --force
 ```
 
-> **Why `human-only` exists:** some work (relaxing a security boundary — tier:3, anything touching real credentials/money in your pipeline, final release sign-off) must not be delegated to an agent. Labeling it keeps the agentic workflow safe by default.
+The `human-only` label exists because some work must not go to an agent.
+That includes relaxing a security boundary (tier:3), anything that touches real credentials or money in your pipeline, and final release sign-off.
+The label keeps the agentic workflow safe by default.
 
-### Step 2 — Milestones (= roadmap phases)
+### Step 2: Milestones (the roadmap phases)
 
-One milestone per roadmap phase.
+Create one milestone per roadmap phase.
 
 ```bash
 gh api repos/:owner/:repo/milestones -f title="M0 · Spike"        -f description="Design/spec; supervisor spike" >/dev/null
@@ -71,11 +81,11 @@ gh api repos/:owner/:repo/milestones -f title="M3 · Time travel"  -f descriptio
 gh api repos/:owner/:repo/milestones -f title="M4 · Depth"        -f description="Hardening, benchmarks, v1.0" >/dev/null
 ```
 
-### Step 3 — Issue & PR templates
+### Step 3: Issue and PR templates
 
-Create these files (they live in the repo, so they're versioned like everything else):
+Create these files in the repo, so they are versioned like everything else.
 
-**`.github/ISSUE_TEMPLATE/work-item.md`**
+`.github/ISSUE_TEMPLATE/work-item.md`:
 
 ```markdown
 ---
@@ -105,7 +115,7 @@ labels: []
 <!-- Blocking issues, relevant ADRs, design sections. -->
 ```
 
-**`.github/pull_request_template.md`**
+`.github/pull_request_template.md`:
 
 ```markdown
 ## What & why
@@ -129,21 +139,26 @@ Closes: #<!-- issue number -->
 - [ ] Spec/ADR/CONTEXT.md updated if this changed a decision or a term
 ```
 
-### Step 4 — Projects board
+### Step 4: Projects board
 
 ```bash
 # Create a user/org project (v2). Adjust --owner to your GitHub handle.
 gh project create --owner "@me" --title "Leash"
 ```
 
-Then in the UI (one-time): add a **Board** view with columns **Backlog → Ready → In progress → In review → Done**, and enable the built-in workflows: *Item added to project → Backlog*, *PR merged → Done*, *Issue closed → Done*. Link the repo so new issues auto-add. A board is optional sugar over issues; skip it if you find it noise.
+Then, in the UI, add a Board view with the columns Backlog, Ready, In progress, In review, and Done.
+Enable the built-in workflows "Item added to project: Backlog", "PR merged: Done", and "Issue closed: Done".
+Link the repo so new issues auto-add.
+The board is optional sugar over issues, so skip it if it is noise.
 
-### Step 5 — Seed the initial backlog from the spec
+### Step 5: Seed the initial backlog from the spec
 
-Don't mass-create issues for unresolved work. Seed only what's real now:
+Do not mass-create issues for unresolved work.
+Seed only what is real now:
 
-1. One `type:docs` issue per **open question** (OQ-1…OQ-8) → label `status:needs-decision`, milestone **M0**. Closing it = grilling it into the spec.
-2. Once the spec is settled, one `agent-ready` `type:feature` issue per **M1 (Recorder)** vertical slice, each citing its FR IDs.
+1. Create one `type:docs` issue per open question (OQ-1 to OQ-8), label it `status:needs-decision`, and set milestone M0.
+   Closing the issue means grilling it into the spec.
+2. Once the spec is settled, create one `agent-ready` `type:feature` issue per M1 (Recorder) vertical slice, each citing its FR IDs.
 
 ```bash
 # example: seed the open-question issues
@@ -155,20 +170,28 @@ gh issue create -t "Decide OQ-1: what is a \"step\"?" \
 
 ---
 
-## Conventions (the rules that keep it deterministic)
+## Conventions
 
-- **An issue is a vertical slice** — one shippable behavior citing requirement IDs — never a micro-task. No issue to rename a variable.
-- **No work without a governing requirement.** If an issue has no FR/NFR/ADR to cite, it's `status:needs-decision` — resolve it into the spec first. This is the "no decision without a record" rule, enforced at the tracker.
-- **Branch per issue**, PR closes it (`Closes #N`), PR cites the requirement IDs. Merge only when review passes on both axes (standards and spec).
-- **Commits** are small and single-purpose; the message names the tier for tier ≥ 2.
-- **Routing:** `agent-ready` = a self-contained slice a coding agent can take from the issue and open a PR for. `human-only` = tier:3, credential/money-touching, or release sign-off — you do these.
-- **Settled investigations** get distilled from the closed bug issue into the project's investigation record (the curated "don't re-fight this" index). The issue is the raw thread; the record entry is the lesson.
+- An issue is a vertical slice: one shippable behavior that cites requirement IDs.
+  It is never a micro-task, so no issue exists to rename a variable.
+- No work without a governing requirement.
+  If an issue has no FR, NFR, or ADR to cite, it is `status:needs-decision`, and you resolve it into the spec first.
+  This enforces "no decision without a record" at the tracker.
+- Use one branch per issue.
+  The PR closes the issue (`Closes #N`) and cites the requirement IDs.
+  Merge only when review passes on both axes (standards and spec).
+- Commits are small and single-purpose, and the message names the tier for tier 2 or higher.
+- `agent-ready` marks a self-contained slice that a coding agent can take from the issue and open a PR for.
+  `human-only` marks tier:3 work, credential or money work, and release sign-off, which the operator does.
+- Settled investigations get distilled from the closed bug issue into the project's investigation record, the curated index of settled fights.
+  The issue is the raw thread, and the record entry is the lesson.
 
 ## How the agentic loop runs
 
-1. You file an `agent-ready` issue citing requirements.
-2. Assign the agent (web: assign the issue / kick it off). It reads the issue and the governing docs → implements test-first → opens a PR citing the IDs.
-3. CI and review run. You review the PR (especially the security checklist for tier ≥ 2).
-4. Merge closes the issue and (via board automation) moves it to Done.
-5. Anything that changed a decision is already in an ADR/spec because the PR checklist required it — so the deterministic brain stays current.
-
+1. File an `agent-ready` issue that cites requirements.
+2. Assign the agent.
+   It reads the issue and the governing docs, implements test-first, and opens a PR that cites the IDs.
+3. CI and review run.
+   The operator reviews the PR, especially the security checklist for tier 2 or higher.
+4. Merge closes the issue and, through board automation, moves it to Done.
+5. Anything that changed a decision is already in an ADR or the spec, because the PR checklist required it, so the docs stay current.
