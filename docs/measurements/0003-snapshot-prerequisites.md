@@ -1,15 +1,15 @@
 # Measurement 0003: kernel prerequisites for enforce-mode snapshots (ADR-0024)
 
-- Status: measured 2026-11-24 in a privileged GitHub codespace; systemd paths were not testable there and are named in section 6.
+- Status: measured 2026-11-24 in a privileged GitHub codespace.
+  Systemd paths were not testable there, and section 6 names them.
 - Governs: the evidence base for the decisions in ADR-0024 that rest on kernel behavior, and for the claims in `design/escapes.md`, `design/architecture.md` and `design/snapshot.md` about the state directory, the freezer, `CLONE_INTO_CGROUP` and legacy AIO.
-- Cites: ADR-0022, ADR-0024; SPEC.md FR-21.
+- Cites: ADR-0022, ADR-0024, SPEC.md FR-21.
 - Method recorded before any result, per the project's evidence discipline (spec section 10: measurements state method, kernel and architecture).
 
-This document records five questions that had to be answered by observation before ADR-0024 could be written.
+This document records five questions that observation had to answer before the team wrote ADR-0024.
 Each was a yes-or-no question about kernel or Leash behavior, so each is reported with a count of runs and a one-line verdict.
-It does not choose any design; the decisions are in ADR-0024, and section 7 maps each result to them.
-
-Numbering note: `0002-wait-killable-recv-signals.md` already exists, so this document is 0003.
+It does not choose any design.
+The decisions are in ADR-0024, and section 7 maps each result to them.
 
 ## 1. Environment
 
@@ -24,10 +24,10 @@ All results come from one host and one kernel.
 - Landlock ABI: 4, as returned by `landlock_create_ruleset(NULL, 0, LANDLOCK_CREATE_RULESET_VERSION)` (`abi.c`).
   `/sys/kernel/security/lsm` does not exist in this container, but Landlock works.
 - cgroup: cgroup2 mounted at `/sys/fs/cgroup` (`rw`), private cgroup namespace, `/proc/self/cgroup` reads `0::/`.
-  Root `cgroup.controllers` was `cpuset cpu io memory hugetlb pids rdma misc`; root `cgroup.subtree_control` was empty.
-- User: `uid=1000(vscode)`; tests that need root cgroup writes ran under `sudo`.
+  Root `cgroup.controllers` was `cpuset cpu io memory hugetlb pids rdma misc`, and root `cgroup.subtree_control` was empty.
+- User: `uid=1000(vscode)`, and tests that need root cgroup writes ran under `sudo`.
 - systemd: absent.
-  PID 1 is a `/bin/sh` keepalive loop; there is no `systemd-run`, no `loginctl`, no `/run/systemd/system`, and `XDG_RUNTIME_DIR` is unset.
+  PID 1 is a `/bin/sh` keepalive loop, and there is no `systemd-run`, no `loginctl`, no `/run/systemd/system`, and `XDG_RUNTIME_DIR` is unset.
 - Leash: built with `cargo build --release` in the codespace checkout.
   The spike did not modify, commit or push anything in the repository.
 
@@ -106,7 +106,7 @@ The attribution to Landlock's own ptrace scoping is an inference from this contr
 Side observation: under policy A even `sh -c 'x 2>/dev/null'` failed with `cannot create /dev/null: Permission denied`.
 
 Counts: policy A ran twice (once for reads, once for writes), policy B once.
-Each behaved deterministically; policy B was not repeated.
+Each behaved deterministically, and policy B was not repeated.
 
 ### Verdict
 
@@ -170,7 +170,8 @@ Case A without the flag, 3 of 3 runs:
 
 The freeze completed in about 5 ms, the received notification was invalidated, the response failed with `ENOENT`, and after thaw the syscall was restarted and produced a new notification with a new id.
 Answering that new notification gave the correct result (3 of 3).
-The first pass in `q2_out.txt` did not re-receive and the child hung until that step was added; `q2_out_flag0_rerun.txt` has the corrected runs.
+The first pass in `q2_out.txt` did not re-receive, and the child hung until that step was added.
+`q2_out_flag0_rerun.txt` has the corrected runs.
 
 Case B (freeze before receive), three combinations (`B 1 cont`, `B 1 eperm`, `B 0 cont`), 3 runs per combination, 9 of 9 runs:
 `frozen=1` within 6 ms, `poll(POLLIN)=0` on the listener while frozen (no notification visible), and after thaw the notification was delivered and the response applied correctly.
@@ -251,7 +252,8 @@ supervisor responds -EPERM: child saw errno=Operation not permitted
 ```
 
 A BPF program cannot see `flags`.
-A notification supervisor can read the struct from `/proc/<pid>/mem`, which is a time-of-check to time-of-use hazard; racing that read was not tested.
+A notification supervisor can read the struct from `/proc/<pid>/mem`, which is a time-of-check to time-of-use hazard.
+Racing that read was not tested.
 Leash already reads the struct for `clone3` in `src/supervisor/run.rs`, and a search of `src/` for `INTO_CGROUP` finds nothing.
 
 The explanation that the reach is bounded by the common ancestor is consistent with both variants.
@@ -261,7 +263,9 @@ It was not read from kernel source.
 
 - Direct migration through `cgroup.procs` is denied by Landlock (the unsandboxed control moved itself): CONFIRMED.
 - `clone3(CLONE_INTO_CGROUP)` with a read-only directory fd succeeds under Landlock and places the child in the target cgroup: CONFIRMED (3 of 3 in each layout).
-- A target outside the agent's parent was reachable only when the agent's uid could write the common ancestor's `cgroup.procs`, in both layouts tested: CONFIRMED (root-owned ancestor: `spike-other` and root refused, 3 of 3; user-owned ancestor: sibling and grandparent reached, 3 of 3).
+- A target outside the agent's parent was reachable only when the agent's uid had write access to the common ancestor's `cgroup.procs`, in both layouts tested: CONFIRMED.
+  With a root-owned ancestor, `spike-other` and root were refused (3 of 3).
+  With a user-owned ancestor, the sibling and grandparent were reached (3 of 3).
 - Seccomp filters cannot see the flag, a notification supervisor can read it: CONFIRMED (1 run).
 
 ## 5. Question 4: legacy AIO under `leash run`
@@ -289,12 +293,13 @@ exit=0          (each aioN.txt contains "written via io_submit")
 ```
 
 `grep -c io_` over the trace was 0, and the trace held only the `execve` and `openat` events.
-The filter has no entry for `io_setup`, `io_submit`, `io_getevents` or `io_destroy`; it lists only the `io_uring_*` trio, which was not tested.
+The filter has no entry for `io_setup`, `io_submit`, `io_getevents` or `io_destroy`.
+It lists only the `io_uring_*` trio, which was not tested.
 
 ### Verdict
 
 Legacy AIO is allowed, unmediated and unrecorded today: CONFIRMED (3 of 3 under Leash, equal to the control).
-The write completed with 22 bytes; only the preceding `openat` is mediated.
+The write completed with 22 bytes, and only the preceding `openat` is mediated.
 
 ## 6. Question 5: cgroup delegation and controllers
 
@@ -302,7 +307,7 @@ The write completed with 22 bytes; only the preceding `openat` is mediated.
 
 Question: what does a delegated cgroup need for `cgroup.freeze` and `cgroup.kill` to work, and what changes if controllers are enabled?
 
-The cgroups were created with `sudo` and chowned to `vscode`, which is not the delegation a service manager would make, so the tests ran as `vscode` inside a `vscode`-owned cgroup `D` (`q5.sh`, `q5d.sh`, `q5e.sh`, with `wcg.c` doing a single `write(2)` to report the exact errno).
+The cgroups were created with `sudo` and chowned to `vscode`, which is not the delegation that a service manager makes, so the tests ran as `vscode` inside a `vscode`-owned cgroup `D` (`q5.sh`, `q5d.sh`, `q5e.sh`, with `wcg.c` doing a single `write(2)` to report the exact errno).
 
 - P1: no controller enabled, `D` contains a process, create a child, move a process into it, then freeze, thaw and kill.
 - E1 to E3: enable a non-threaded controller (`+memory`) and a threaded controller (`+pids`) in `D` while `D` still holds a process, then after moving the shell into a leaf.
@@ -341,8 +346,10 @@ The supervisor migrated a fresh child into `D/agent` and stayed in its own leaf.
 
 Root-cgroup caveat in containers: with the shell and other processes left in the root cgroup, writing `+pids` to the root `cgroup.subtree_control` turned the root into `domain threaded` and every new child became `domain invalid`.
 Placing any process in a child then failed with `EOPNOTSUPP` (or a generic "I/O error" from the dash `echo` builtin).
-Enabling `+memory` or `+io` at the root failed outright, and enabling `+pids`, `+cpu` or `+cpuset` followed by any migration failed; with no root controller the same migration succeeded (`q5_diag_out.txt`).
-The working method moved every process out of the root cgroup first (`q5c_wrap.sh`), after which `+pids +memory` could be enabled; the environment was restored afterwards (root `subtree_control` empty, root type `domain`, no `spike*` directories).
+Enabling `+memory` or `+io` at the root failed outright, and enabling `+pids`, `+cpu` or `+cpuset` followed by any migration failed.
+With no root controller, the same migration succeeded (`q5_diag_out.txt`).
+The working method moved every process out of the root cgroup first (`q5c_wrap.sh`), after which `+pids +memory` worked.
+The environment was restored afterwards (root `subtree_control` empty, root type `domain`, no `spike*` directories).
 The earlier "I/O error" lines in `q5d_run.log` are these same `EBUSY` and `EOPNOTSUPP` errors.
 Without any controller enabled at the parent, `D`'s `cgroup.controllers` was empty (first container).
 
@@ -352,7 +359,7 @@ Not tested: any systemd path, `subtree_control` writes by an unprivileged non-ow
 
 - The "no internal processes" rule does not apply when only `cgroup.freeze` and `cgroup.kill` are used and no controller is in the parent's `subtree_control`: CONFIRMED (2 of 2 on the first container, 1 of 1 on the rebuilt container).
 - With a controller in the parent's `subtree_control` the rule bites: `EBUSY` for non-threaded controllers, silent `EOPNOTSUPP` on first placement for threaded ones, and `EBUSY` when placing a process in the controller-enabled parent: CONFIRMED (one run each of E1 to E3).
-- A supervisor running from the root cgroup of a container cannot enable controllers without breaking its children: CONFIRMED (one run; the working layouts needed the root evacuated first).
+- A supervisor running from the root cgroup of a container cannot enable controllers without breaking its children: CONFIRMED (one run, and the working layouts needed the root evacuated first).
 - Behavior under systemd: INCONCLUSIVE (not testable in this environment).
 
 ## 7. Consequences for ADR-0024
@@ -361,21 +368,23 @@ Numbers refer to the decisions in ADR-0024.
 
 - Decision 3 (implicit, first-ranked deny for the state root, in every enforce run, read included): required by question 1.
   The existing claim of denial by both layers was refuted, the example policy leaves every trace readable, and one ordinary `~/**` write grant let the agent destroy the live trace and a previous run.
-  The `/proc/<pid>/fd` denial already holds through Landlock and needs no new rule; decision 9 is depth, not a fix for an observed gap.
+  The `/proc/<pid>/fd` denial already holds through Landlock and needs no new rule.
+  Decision 9 is depth, not a fix for an observed gap.
 - Decision 4 (implicit deny for every cgroup2 mount in a `--snapshots` run, read included): supported by question 3 as depth, not as the closing control.
   Observed: Landlock did not stop `clone3(CLONE_INTO_CGROUP)`, and a read-only directory fd was enough.
-  Inference, not run: a read deny on the mount removes that fd from the agent's reach, but `open_tree` and descriptor passing may still yield a directory descriptor, which is why decision 7 is the closing control.
-  Inference, not run: what Landlock checks at `open` of a cgroup directory, and whether an `O_PATH` descriptor would also work.
+  Inference, not run: a read deny on the mount removes that fd from the agent's reach, but `open_tree` and descriptor passing can still yield a directory descriptor, which is why decision 7 is the closing control.
+  Inference, not run: what Landlock checks at `open` of a cgroup directory, and whether an `O_PATH` descriptor also works.
   The reach extends to the whole delegated subtree when the agent's uid owns the common ancestor.
 - Decision 7 (`clone3` answered `ENOSYS` before its struct is read): supported by question 3, and the control that closes `CLONE_INTO_CGROUP`.
   The flag is invisible to BPF and readable only through `/proc/<pid>/mem`, which is a TOCTOU hazard that was not tested, and a clone-flag check was therefore not measured as safe.
   `ENOSYS` removes the argument struct from the decision.
 - Decision 8 (legacy AIO denied and recorded in a `--snapshots` run): required by question 4.
-  AIO is allowed, unmediated and unrecorded today, and the freezer was measured only against synchronous notifications; the claim that the freezer does not stop in-flight I/O is a design premise, not a result of this measurement.
+  AIO is allowed, unmediated and unrecorded today, and the freezer was measured only against synchronous notifications.
+  The claim that the freezer does not stop in-flight I/O is a design premise, not a result of this measurement.
 - Decision 10 (barrier order: answer the current notification, stop receiving, freeze, wait for `frozen=1`): required by question 2.
   With `WAIT_KILLABLE_RECV`, a received and unanswered notification blocks `frozen=1` until the response, so every received notification must be answered before waiting.
   Freezing before receiving was safe in 9 of 9 runs, and the notification is delivered after thaw.
-  Without the flag the freeze would succeed but cancel the received notification.
+  Without the flag, the freeze succeeds but cancels the received notification.
   The unmeasured case (a supervisor that never answers) is the one decision 11 closes by aborting the run.
 - Decision 11 (a freeze that does not complete in time aborts the run): its example, an agent parking a thread on its own nested listener, cannot occur, because the kernel refuses `SECCOMP_FILTER_FLAG_NEW_LISTENER` with `EBUSY` when the caller's filter chain already has a listener (observed 2026-11-27 in `tests/capture_barrier_linux.rs`, `an_agent_cannot_install_its_own_notify_listener_under_leashs`).
 - Decision 2 (run cgroup as a child of Leash's own cgroup, no controllers): supported by question 5.
@@ -393,7 +402,8 @@ Question: when does `clone3(CLONE_INTO_CGROUP)` deliver an immediate `SIGKILL` t
 
 A small C harness (`test_killseq.c`) ran unprivileged as `vscode` inside a `vscode`-owned delegated cgroup `BASE=/sys/fs/cgroup/leash-exp-<pid>` (`sudo mkdir -p "$BASE" && sudo chown -R "$(id -u):$(id -g)" "$BASE"` and `echo $$ | sudo tee "$BASE/cgroup.procs"`).
 For each scenario, the harness created fresh test cgroups under `BASE`, wrote `"1"` to the specified `cgroup.kill` control files zero, one, or two times, then forked a helper that moved itself into the caller cgroup via `cgroup.procs` and called `syscall(SYS_clone3, &args, sizeof(args))` with `CLONE_INTO_CGROUP` and `exit_signal = SIGCHLD` targeting the destination cgroup directory fd.
-The child attempted to write one byte to a pipe and call `_exit(0)`; the helper recorded the child's wait status (`EXITED` or `SIGNALED`) and whether the byte arrived (`pipe=1` or `pipe=0`).
+The child attempted to write one byte to a pipe and call `_exit(0)`.
+The helper recorded the child's wait status (`EXITED` or `SIGNALED`) and whether the byte arrived (`pipe=1` or `pipe=0`).
 Every scenario ran in 3 consecutive trials, and all test cgroups were removed on exit.
 
 ```sh
@@ -413,11 +423,11 @@ All 13 scenarios behaved identically in 3 of 3 trials:
 | 3. caller killed once -> fresh target | 1 | 0 | `SIGNALED:9:pipe=0` |
 | 4. caller killed once -> target killed once | 1 | 1 | `EXITED:0:pipe=1` |
 | 5. caller killed once -> target killed twice | 1 | 2 | `SIGNALED:9:pipe=0` |
-| 6. parent P killed with existing child C; caller in P -> C | 1 | 1 | `EXITED:0:pipe=1` |
-| 7a. sibling B killed; caller in A -> fresh sibling C | 0 | 0 | `EXITED:0:pipe=1` |
-| 7b. sibling B killed; caller in A -> killed sibling B | 0 | 1 | `SIGNALED:9:pipe=0` |
-| 8a. only child C killed; caller in P -> C | 0 | 1 | `SIGNALED:9:pipe=0` |
-| 8b. only child C killed; caller in P -> fresh child D | 0 | 0 | `EXITED:0:pipe=1` |
+| 6. parent P killed with existing child C, caller in P -> C | 1 | 1 | `EXITED:0:pipe=1` |
+| 7a. sibling B killed, caller in A -> fresh sibling C | 0 | 0 | `EXITED:0:pipe=1` |
+| 7b. sibling B killed, caller in A -> killed sibling B | 0 | 1 | `SIGNALED:9:pipe=0` |
+| 8a. only child C killed, caller in P -> C | 0 | 1 | `SIGNALED:9:pipe=0` |
+| 8b. only child C killed, caller in P -> fresh child D | 0 | 0 | `EXITED:0:pipe=1` |
 | 9. caller in killed P -> unrelated fresh Z | 1 | 0 | `SIGNALED:9:pipe=0` |
 | 10. caller in killed K -> child `K/after` created after kill | 1 | 0 | `SIGNALED:9:pipe=0` |
 | 11. target killed after holding a process and reaching `populated 0` | 0 | 1 | `SIGNALED:9:pipe=0` |
@@ -433,5 +443,6 @@ A companion check (`test_xattr.c`) on the same kernel verified that unprivileged
 
 - On Linux 6.8, each cgroup starts at kill count 0 at `mkdir` even when its parent has a nonzero kill count (scenario 10), and writing `cgroup.kill` increments the kill count of the written cgroup and every existing descendant whether or not processes are present (scenarios 2, 6, 7a, 8b, 11): CONFIRMED (3 of 3 across all scenarios).
 - `clone3(CLONE_INTO_CGROUP)` delivers immediate `SIGKILL` to the child whenever the caller's cgroup kill count differs from the target cgroup's kill count, and allows the child to survive whenever the two counts are equal (scenarios 1 to 13): CONFIRMED (3 of 3 across all scenarios).
-  This behavior looks like a kernel bug in how a new cgroup's kill sequence is initialized (unverified); kernels that inherit the parent's count make the rule moot, and the delegation probe handles both cases.
+  This behavior looks like a kernel bug in how a new cgroup's kill sequence is initialized (unverified).
+  Kernels that inherit the parent's count make the rule moot, and the delegation probe handles both cases.
 - Consequence for Leash: Leash must never write `cgroup.kill` to the run cgroup before spawning the agent into it, and `probe_delegation` must enter its sacrificial probe cgroup through `clone3(CLONE_INTO_CGROUP)` rather than `cgroup.procs` so a Leash process running inside a previously killed parent cgroup refuses before creating a run directory.
